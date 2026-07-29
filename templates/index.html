@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>병원 콜센터 통합 관리</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* 기본 레이아웃 */
+        body { display: flex; margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; height: 100vh; background: #f5f6fa; }
+        #sidebar { width: 320px; background: #fff; border-right: 1px solid #ddd; display: flex; flex-direction: column; }
+        .search-box { padding: 20px; border-bottom: 1px solid #eee; }
+        .search-box h3 { margin-top: 0; color: #4f46e5; }
+        #hospitalList { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
+        #hospitalList li { padding: 15px 20px; border-bottom: 1px solid #f9f9f9; cursor: pointer; transition: background 0.2s; }
+        #hospitalList li:hover { background: #eef2ff; }
+        #hospitalList li.active { background: #eef2ff; border-left: 4px solid #4f46e5; font-weight: bold; }
+        #main-content { flex: 1; padding: 40px; overflow-y: auto; }
+
+        .card { background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        #empty-state { text-align: center; margin-top: 100px; color: #aaa; font-size: 1.2em; }
+
+        /* 버튼 스타일 */
+        .btn { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: all 0.2s; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
+        .btn:hover { opacity: 0.8; transform: translateY(-1px); }
+        .btn-primary { background: #4f46e5; color: white; }
+        .btn-danger { background: #ff4757; color: white; }
+        .btn-success { background: #2ecc71; color: white; }
+        .btn-outline { background: #fff; border: 1px solid #ddd; color: #666; }
+        .hidden { display: none; }
+
+        /* 메뉴판 버튼 */
+        .menu-grid { display: flex; gap: 15px; margin-top: 20px; }
+        .btn-menu { flex: 1; padding: 25px; border-radius: 10px; border: 2px solid #eee; background: #fff; cursor: pointer; transition: all 0.2s; text-align: center; font-size: 16px; font-weight: bold; color: #444; }
+        .btn-menu i { display: block; font-size: 24px; margin-bottom: 10px; color: #4f46e5; }
+        .btn-menu:hover { border-color: #4f46e5; background: #f8f9ff; }
+
+        /* 테이블 스타일 */
+        .btn-excel { background: #1D6F42; color: white; }
+        .table-wrapper { overflow-x: auto; margin-top: 15px; border: 1px solid #ccc; border-radius: 8px; background: #fff; }
+        table { width: 100%; border-collapse: collapse; min-width: 800px; table-layout: fixed; }
+        th, td { padding: 12px 10px; border: 1px solid #ddd; text-align: left; word-break: break-all; }
+        th { background: #f1f2f6; color: #333; font-size: 0.85em; text-transform: uppercase; border-bottom: 2px solid #ccc; }
+        tr:hover { background-color: #fcfcfc; }
+
+        .edit-input { width: 95%; padding: 6px; border: 2px solid #4f46e5; border-radius: 4px; font-size: 13px; outline: none; box-sizing: border-box; }
+        .editing-row { background-color: #f0f3ff !important; }
+        .new-row { background-color: #fafff0 !important; }
+    </style>
+</head>
+<body>
+
+<div id="sidebar">
+    <div class="search-box">
+        <h3>🏥 병원 관리 시스템</h3>
+        <input type="text" id="searchInput" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:5px;" placeholder="병원명 또는 코드 검색..." onkeyup="filterHospitals()">
+    </div>
+    <ul id="hospitalList">
+        <li style="text-align:center; color:#ccc; padding:20px;">데이터 로딩 중...</li>
+    </ul>
+</div>
+
+<div id="main-content">
+    <div id="empty-state">
+        <img src="https://cdn-icons-png.flaticon.com/512/3767/3767084.png" width="100" style="opacity: 0.2;"><br><br>
+        왼쪽 목록에서 관리할 병원을 선택하세요.
+    </div>
+
+    <div id="mode-select" class="card hidden">
+        <h2 id="selectedHospitalName" style="margin:0; color:#333;"></h2>
+        <p id="selectedHospitalInfo" style="color:#666; margin-bottom:0;"></p>
+
+        <div class="menu-grid">
+            <button class="btn-menu" onclick="showManagement('user')">
+                <i class="fas fa-users-cog"></i>상담사 관리
+            </button>
+            <button class="btn-menu" onclick="showManagement('type')">
+                <i class="fas fa-folder-open"></i>상담유형 관리
+            </button>
+            <button class="btn-menu" onclick="showManagement('tscd')">
+                <i class="fas fa-signal"></i>TSCD 관리
+            </button>
+        </div>
+    </div>
+
+    <div id="management-tools" class="card hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <button class="btn btn-primary" onclick="goCreate()">➕ 새 항목 추가</button>
+                <button class="btn btn-outline" onclick="loadTableData()">🔄 목록 새로고침</button>
+                <label id="excelBtnLabel" for="excelFile" class="btn btn-excel" style="cursor: pointer;">
+                    <i class="fas fa-file-excel"></i> 엑셀로 추가
+                </label>
+                <input type="file" id="excelFile" accept=".xlsx, .xls, .csv" style="display: none;" onchange="uploadExcel()">
+            </div>
+            <button class="btn btn-outline" onclick="backToMenu()">⬅ 메뉴로 이동</button>
+        </div>
+    </div>
+
+    <div id="user-list-card" class="card hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h3 id="table-title" style="margin:0;">목록</h3>
+            <button class="btn btn-outline" onclick="cancelUserList()">테이블 닫기</button>
+        </div>
+        <div class="table-wrapper">
+            <table id="userTable">
+                <thead><tr id="dynamic-thead"></tr></thead>
+                <tbody id="userListBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    let selectedHospitalId = null;
+    let currentMode = 'user';
+    let tableColumns = [];
+
+    const config = {
+        'user': {
+            api: '/api/users',
+            title: '👥 상담사 계정 관리',
+            pk: 'AGID',
+            defaultCols: ['AGID', 'AGPW', 'AGNM', 'DPCD', 'USFL'],
+            numericFields: []
+        },
+        'type': {
+            api: '/api/types',
+            title: '📂 상담유형 관리',
+            pk: 'IDX',
+            defaultCols: ['IDX', 'STAT1', 'STAT2', 'SORT1', 'SORT2', 'NEWPT'],
+            numericFields: ['sort1', 'sort2', 'newpt', 'idx']
+        },
+        'tscd': {
+            api: '/api/tscd',
+            title: '🚦 TSCD 상태코드 관리',
+            pk: 'TSCD',
+            defaultCols: ['TTCD', 'TSCD', 'TSNM', 'SORT'],
+            numericFields: ['sort']
+        }
+    };
+
+    window.onload = () => { fetchHospitals(); };
+
+    async function fetchHospitals(keyword = '') {
+        try {
+            const url = keyword ? `/api/hospitals/?keyword=${encodeURIComponent(keyword)}` : '/api/hospitals/';
+            const response = await fetch(url);
+            const hospitals = await response.json();
+            const ul = document.getElementById('hospitalList');
+            ul.innerHTML = "";
+            hospitals.forEach(h => {
+                const li = document.createElement("li");
+                li.innerHTML = `<small style="color:#4f46e5; font-weight:bold;">${h.HOCD}</small> <span style="margin-left:10px;">${h.HONM}</span>`;
+                li.onclick = (e) => selectHospital(h, e);
+                ul.appendChild(li);
+            });
+        } catch (error) { console.error("병원 로드 실패", error); }
+    }
+
+    function filterHospitals() {
+        fetchHospitals(document.getElementById('searchInput').value);
+    }
+
+    function selectHospital(hospital, event) {
+        selectedHospitalId = hospital.HOCD;
+        hideAll();
+        document.getElementById('empty-state').classList.add('hidden');
+        document.querySelectorAll('#hospitalList li').forEach(li => li.classList.remove('active'));
+        event.currentTarget.classList.add('active');
+        document.getElementById('mode-select').classList.remove('hidden');
+        document.getElementById('selectedHospitalName').innerText = hospital.HONM;
+        document.getElementById('selectedHospitalInfo').innerText = `병원코드: ${hospital.HOCD}`;
+    }
+
+    async function showManagement(mode) {
+        currentMode = mode;
+        document.getElementById('management-tools').classList.remove('hidden');
+        document.getElementById('table-title').innerText = config[mode].title;
+
+        const excelBtn = document.getElementById('excelBtnLabel');
+        if(mode === 'tscd') excelBtn.classList.add('hidden');
+        else excelBtn.classList.remove('hidden');
+
+        await loadTableData();
+    }
+
+    async function loadTableData() {
+        if (!selectedHospitalId) return;
+        const currentConf = config[currentMode];
+        document.getElementById('user-list-card').classList.remove('hidden');
+
+        try {
+            const response = await fetch(`${currentConf.api}/list/${selectedHospitalId}`);
+            const data = await response.json();
+            const theadTr = document.getElementById('dynamic-thead');
+            const tbody = document.getElementById('userListBody');
+
+            theadTr.innerHTML = "";
+            tbody.innerHTML = "";
+
+            if (data.length === 0) {
+                tableColumns = currentConf.defaultCols;
+            } else {
+                tableColumns = Object.keys(data[0]);
+            }
+
+            tableColumns.forEach(col => {
+                const th = document.createElement("th");
+                th.innerText = col.toUpperCase();
+                theadTr.appendChild(th);
+            });
+            const actionTh = document.createElement("th");
+            actionTh.innerText = "관리";
+            actionTh.style.width = "120px";
+            theadTr.appendChild(actionTh);
+
+            data.forEach(item => {
+                const tr = document.createElement("tr");
+                const pkKey = currentConf.pk;
+                const pkValue = (item[pkKey] || item[pkKey.toLowerCase()] || "").toString();
+
+                tableColumns.forEach(col => {
+                    const td = document.createElement("td");
+                    td.innerText = item[col] !== null ? item[col] : "";
+                    td.setAttribute("data-key", col);
+                    tr.appendChild(td);
+                });
+
+                tr.ondblclick = () => enableRowEdit(tr, pkValue);
+
+                const btnTd = document.createElement("td");
+                btnTd.innerHTML = `<button class="btn btn-danger" style="padding:4px 8px;" onclick="deleteItem('${pkValue}')">삭제</button>`;
+                tr.appendChild(btnTd);
+                tbody.appendChild(tr);
+            });
+        } catch (error) { alert("데이터 로드 중 오류가 발생했습니다."); }
+    }
+
+    function goCreate() {
+        const tbody = document.getElementById('userListBody');
+        if (document.querySelector('.new-row')) return;
+
+        const tr = document.createElement("tr");
+        tr.className = "new-row";
+
+        tableColumns.forEach(col => {
+            const td = document.createElement("td");
+            td.setAttribute("data-key", col);
+            if (col.toUpperCase() === 'IDX') {
+                td.innerHTML = `<span style="color:#aaa; font-size:0.8em;">(자동생성)</span>`;
+            } else {
+                td.innerHTML = `<input type="text" class="edit-input" placeholder="${col}">`;
+            }
+            tr.appendChild(td);
+        });
+
+        const btnTd = document.createElement("td");
+        btnTd.innerHTML = `
+            <button class="btn btn-success" style="padding:4px 8px;" onclick="saveNewItem(this.parentElement.parentElement)">등록</button>
+            <button class="btn btn-outline" style="padding:4px 8px;" onclick="this.parentElement.parentElement.remove()">취소</button>
+        `;
+        tr.appendChild(btnTd);
+        tbody.prepend(tr);
+    }
+
+    async function saveNewItem(tr) {
+        const payload = {};
+        const currentConf = config[currentMode];
+
+        tr.querySelectorAll('td[data-key]').forEach(td => {
+            const key = td.getAttribute("data-key").toLowerCase();
+            const input = td.querySelector('input');
+
+            if (key === 'idx') return;
+
+            if (input) {
+                let val = input.value.trim();
+                if (currentConf.numericFields.includes(key)) {
+                    payload[key] = val ? parseInt(val) : 0;
+                } else {
+                    payload[key] = val;
+                }
+            }
+        });
+
+        try {
+            const response = await fetch(`${currentConf.api}/register/${selectedHospitalId}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                alert("✅ 등록 완료");
+                await loadTableData();
+            } else {
+                const errorRes = await response.json().catch(() => ({}));
+                alert(`❌ 등록 실패: ${errorRes.detail?.[0]?.msg || "형식을 확인하세요."}`);
+            }
+        } catch (error) { alert("🚨 통신 에러"); }
+    }
+
+    function enableRowEdit(tr, pkValue) {
+        if (tr.classList.contains('editing-row')) return;
+        tr.classList.add('editing-row');
+
+        tr.querySelectorAll('td[data-key]').forEach(td => {
+            const key = td.getAttribute("data-key").toUpperCase();
+            const value = td.innerText.trim();
+
+            // [포인트 1] IDX(자동생성)를 제외한 모든 PK(AGID, TTCD, TSCD 등) 컬럼을 input 수정창으로 전면 개방!
+            if (key === 'IDX') { // ◀ 수정: 자동 증가값인 IDX만 잠금 유지
+                td.innerHTML = `<b style="color:#666;">${value}</b>`;
+            } else {
+                td.innerHTML = `<input type="text" class="edit-input" value="${value}">`; // ◀ 수정: 다른 PK 필드들은 이제 마음대로 수정 가능
+            }
+        });
+
+        const btnTd = tr.lastElementChild;
+        btnTd.innerHTML = `
+            <button class="btn btn-success" style="padding:4px 8px;" onclick="saveRowEdit(this.parentElement.parentElement, '${pkValue}')">저장</button>
+            <button class="btn btn-outline" style="padding:4px 8px;" onclick="loadTableData()">취소</button>
+        `;
+    }
+
+    async function saveRowEdit(tr, pkValue) {
+        const payload = {};
+        const currentConf = config[currentMode];
+
+        // 모든 셀의 데이터 일괄 수집
+        tr.querySelectorAll('td[data-key]').forEach(td => {
+            const key = td.getAttribute("data-key").toUpperCase();
+            if (key === 'IDX') return;
+            const input = td.querySelector('.edit-input');
+
+            let val = input ? input.value.trim() : td.innerText.trim();
+
+            const upperNumericFields = currentConf.numericFields.map(f => f.toUpperCase());
+
+            if (upperNumericFields.includes(key) || key === 'IDX') {
+                payload[key] = val !== "" ? Number(val) : 0;
+            } else {
+                payload[key] = val;
+            }
+        });
+
+        // [포인트 2] 원본 데이터 조회용 주소(Target API URL) 매핑 보정
+        let targetApiUrl = "";
+
+        if (currentMode === 'tscd') {
+            const parts = pkValue.split('|');
+            const originTtcd = parts[0];
+            const originTscd = parts[1];
+            targetApiUrl = `${currentConf.api}/update/${originTscd}?hospital_id=${selectedHospitalId}`;
+        } else {
+            targetApiUrl = `${currentConf.api}/update/${pkValue}?hospital_id=${selectedHospitalId}`;
+        }
+
+        // 🔍 [디버그 1] 서버로 날아가기 직전 최종 스냅샷 확인
+        console.group(`🎯 [디버그] ${currentMode.toUpperCase()} 모드 실행 상태`);
+        console.log("1. 인자로 넘어온 pkValue (주소창의 ID가 될 값):", pkValue);
+        console.log("2. 최종 조립된 서버 주소 (targetApiUrl):", targetApiUrl);
+        console.log("3. 바디에 실려 나가는 데이터 (payload):", payload);
+        console.groupEnd();
+
+        try {
+            const response = await fetch(targetApiUrl, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                alert("✅ 수정 성공!");
+                await loadTableData();
+            } else {
+                const errorText = await response.text();
+
+                // 🔍 [디버그 2] 서버가 실패(500)했을 때 백엔드가 보내준 에러 메시지 상세 출력
+                console.error("🚨 [디버그] 서버가 응답한 리얼 에러 텍스트:", errorText);
+
+                alert(`❌ 수정 실패: ${errorText || "서버 응답 오류가 발생했습니다."}`);
+            }
+        } catch (error) {
+            console.error("통신 장애:", error);
+            alert("🚨 서버와 연결할 수 없습니다.");
+        }
+    }
+
+    async function deleteItem(pkValue) {
+        if (!confirm(`정말로 삭제하시겠습니까?`)) return;
+        const currentConf = config[currentMode];
+        try {
+            const response = await fetch(`${currentConf.api}/delete/${selectedHospitalId}/${pkValue}`, { method: "DELETE" });
+            if (response.ok) { alert("삭제 완료"); await loadTableData(); }
+            else { alert("삭제 실패"); }
+        } catch (error) { alert("통신 에러"); }
+    }
+
+    async function uploadExcel() {
+        const fileInput = document.getElementById('excelFile');
+        const file = fileInput.files[0];
+        if (!file) return;
+        if (!confirm(`'${file.name}' 파일을 업로드하시겠습니까?`)) { fileInput.value = ''; return; }
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+            const response = await fetch(`${config[currentMode].api}/import-excel/${selectedHospitalId}`, {
+                method: "POST",
+                body: formData
+            });
+            if (response.ok) { alert("✅ 업로드 완료"); await loadTableData(); }
+            else { alert("❌ 업로드 실패"); }
+        } catch (error) { alert("서버 통신 오류"); }
+        finally { fileInput.value = ''; }
+    }
+
+    function backToMenu() {
+        document.getElementById('management-tools').classList.add('hidden');
+        document.getElementById('user-list-card').classList.add('hidden');
+    }
+    function hideAll() {
+        document.getElementById('mode-select').classList.add('hidden');
+        document.getElementById('management-tools').classList.add('hidden');
+        document.getElementById('user-list-card').classList.add('hidden');
+    }
+    function cancelUserList() { document.getElementById('user-list-card').classList.add('hidden'); }
+</script>
+</body>
+</html>
