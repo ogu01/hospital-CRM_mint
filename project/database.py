@@ -1,4 +1,5 @@
 import os
+from contextlib import contextmanager
 from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
@@ -47,3 +48,14 @@ def get_hospital_db_session(ip, user, pw):
     H_SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=h_engine)
 
     return H_SessionLocal()
+
+# 4. 병원 DB 세션을 열고, 블록이 끝나면 자동으로 닫아주는 헬퍼
+# 각 서비스 함수마다 반복되던 "h_db = get_hospital_db_session(...) ... finally: h_db.close()"
+# 보일러플레이트를 대신합니다. (동작은 기존과 동일 - hospital이 None이면 기존과 똑같이 에러 발생)
+@contextmanager
+def open_hospital_db(hospital):
+    h_db = get_hospital_db_session(hospital.HOIP, hospital.HOID, hospital.HOPW)
+    try:
+        yield h_db
+    finally:
+        h_db.close()
