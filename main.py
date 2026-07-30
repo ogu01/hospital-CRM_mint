@@ -13,7 +13,7 @@ from project.controllers import cti_tscd_controller
 app = FastAPI()
 
 # 1. DB 테이블 생성 (Spring의 ddl-auto: update와 유사)
-# 우리 서버 DB(nascalab)에 필요한 테이블들을 자동으로 만듭니다.
+# 우리 서버 DB에 필요한 테이블들을 자동으로 만듭니다.
 Base.metadata.create_all(bind=engine)
 
 # 2. 정적 파일(JS, CSS) 및 템플릿(HTML) 설정
@@ -49,7 +49,7 @@ async def home(request: Request):
 # 5. 서버 상태 체크 API
 @app.get("/health")
 async def health_check():
-    return {"status": "running", "message": "NASCALAB HIS Server is Active"}
+    return {"status": "running", "message": "Hospital CRM Server is Active"}
 
 # main.py 상단에 추가
 @app.middleware("http")

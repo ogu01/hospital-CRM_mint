@@ -12,7 +12,7 @@ DB_USER = os.getenv("DB_USER")
 DB_PASSWORD = os.getenv("DB_PASSWORD")
 DB_HOST = os.getenv("DB_HOST")
 DB_PORT = os.getenv("DB_PORT", "3306")
-DB_NAME = os.getenv("DB_NAME", "nascalab")
+DB_NAME = os.getenv("DB_NAME", "hospital_db")
 SQLALCHEMY_DATABASE_URL = f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 
 # pool_pre_ping=True: 쿼리 실행 전 연결이 살아있는지 확인 (강력 추천)
@@ -36,7 +36,7 @@ def get_db():
 # 3. 병원 DB 동적 접속 함수
 def get_hospital_db_session(ip, user, pw):
     # f-string을 사용하여 동적으로 URL 생성
-    DATABASE_URL = f"mysql+pymysql://{user}:{pw}@{ip}:3306/nascalab"
+    DATABASE_URL = f"mysql+pymysql://{user}:{pw}@{ip}:3306/{DB_NAME}"
 
     # [중요] 원격지 DB일수록 연결이 불안정하므로 pre_ping과 recycle 옵션이 필수입니다.
     h_engine = create_engine(

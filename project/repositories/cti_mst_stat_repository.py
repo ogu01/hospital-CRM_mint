@@ -10,6 +10,5 @@ def get_stats(db: Session):
     """
     
     # 방법 2: Raw SQL 방식 (가장 안전함)
-    # 스크린샷에서 확인한 'nascalab' 스키마와 'IDX' 컬럼명을 직접 사용합니다.
-    sql = text("SELECT * FROM nascalab.CTI_MST_STAT ORDER BY IDX ASC")
+    sql = text("SELECT * FROM CTI_MST_STAT ORDER BY IDX ASC")
     return db.execute(sql).mappings().all()

@@ -53,7 +53,7 @@ def update_stat(db: Session, hospital_id: str, idx: int, stat_data: dict):
 
             # 3. 동적 업데이트 쿼리 실행
             sql = text(f"""
-                UPDATE nascalab.CTI_MST_STAT
+                UPDATE CTI_MST_STAT
                 SET {', '.join(update_parts)}
                 WHERE IDX = :IDX
             """)
