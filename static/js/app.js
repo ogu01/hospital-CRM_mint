@@ -2,6 +2,19 @@ let selectedHospitalId = null;
 let currentMode = 'user';
 let tableColumns = [];
 
+// 통계 프로그램(별도 프로젝트: mint_his_stats)이 떠 있는 주소.
+const STATS_APP_URL = 'http://localhost:8010';
+
+function openStats() {
+    if (!selectedHospitalId) return;
+    const params = new URLSearchParams({
+        hospital_code: selectedHospitalId,
+        stat_type: 'consultation',
+        period_type: 'monthly',
+    });
+    window.open(`${STATS_APP_URL}/?${params}`, '_blank');
+}
+
 const config = {
     'user': {
         api: '/api/users',
